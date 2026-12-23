@@ -25,7 +25,7 @@ public:
     /// Information about the clients connected to the same room as us.
     MemberList member_information;
     /// Information about the room we're connected to.
-    RoomInformation room_information;
+    RoomInformation room_information{};
 
     /// The current game name, id and version
     GameInfo current_game_info;
@@ -549,16 +549,19 @@ void RoomMember::Join(const std::string& nick, const std::string& console_id_has
         room_member_impl->loop_thread.reset();
     }
 
+    room_member_impl->SetState(State::Joining);
+
+    ENetAddress address{};
+    if (!server_addr || enet_address_set_host(&address, server_addr) != 0) {
+        room_member_impl->SetState(State::Idle);
+        room_member_impl->SetError(Error::CouldNotConnect);
+        return;
+    }
+    address.port = server_port;
     if (!room_member_impl->client) {
         room_member_impl->client = enet_host_create(nullptr, 1, NumChannels, 0, 0);
         ASSERT_MSG(room_member_impl->client != nullptr, "Could not create client");
     }
-
-    room_member_impl->SetState(State::Joining);
-
-    ENetAddress address{};
-    enet_address_set_host(&address, server_addr);
-    address.port = server_port;
     room_member_impl->server =
         enet_host_connect(room_member_impl->client, &address, NumChannels, 0);
 
@@ -680,11 +683,17 @@ void RoomMember::Unbind(CallbackHandle<T> handle) {
 
 void RoomMember::Leave() {
     room_member_impl->SetState(State::Idle);
-    room_member_impl->loop_thread->join();
-    room_member_impl->loop_thread.reset();
+    if (room_member_impl->loop_thread) {
+        if (room_member_impl->loop_thread->joinable()) {
+            room_member_impl->loop_thread->join();
+        }
+        room_member_impl->loop_thread.reset();
+    }
 
-    enet_host_destroy(room_member_impl->client);
-    room_member_impl->client = nullptr;
+    if (room_member_impl->client) {
+        enet_host_destroy(room_member_impl->client);
+        room_member_impl->client = nullptr;
+    }
 }
 
 template void RoomMember::Unbind(CallbackHandle<WifiPacket>);

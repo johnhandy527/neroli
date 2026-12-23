@@ -103,6 +103,7 @@ set(APP_SWIFT_SOURCES
     App/Core/LogExporter.swift
     App/Core/SaveManager.swift
     App/Core/MultiplayerSession.swift
+    App/Core/PublicRoomDirectory.swift
     App/Views/AmiiboView.swift
     App/Views/ArticView.swift
     App/Views/CheatsView.swift

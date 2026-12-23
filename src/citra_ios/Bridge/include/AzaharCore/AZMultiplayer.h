@@ -25,6 +25,13 @@ typedef NS_ENUM(NSInteger, AZMultiplayerState) {
 @property(class, nonatomic, readonly) AZMultiplayer* shared;
 - (instancetype)init NS_UNAVAILABLE;
 
+/// Initializes room networking before starting a game so its wireless service can receive packets.
+- (BOOL)prepare;
+/// Leaves any room before the current game is shut down.
+- (void)endGame;
+/// Room protocol version supported by this build.
+@property(class, nonatomic, readonly) NSUInteger networkVersion;
+
 @property(nonatomic, readonly) AZMultiplayerState state;
 /// Whether this device hosts the room it is in.
 @property(nonatomic, readonly) BOOL isHosting;

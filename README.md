@@ -145,10 +145,17 @@ later. Sign it before installing. For the built-in JIT helper, run
 `./.ci/build-idevice.sh build/idevice-out` before configuration (requires Rust).
 If CMake has a cached failed configuration, use a fresh `BUILD_DIR` for all steps.
 
-In GitHub Actions, run the **ios** workflow manually with app version `1.2.1` and
-download **ios-unsigned-ipa** after the checks pass. This workflow uses
-`macos-15-intel`, Xcode 26.3, and Apple's Metal compiler. See the
-[iOS port's README](src/citra_ios/README.md) for signing details.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:bbfb4d8ebd101dbabd8a6d0fff4db8a488560f33668f0f84cbec5088d8958a4c -->
+
+In GitHub Actions, a branch push builds version `1.2.1`. Download
+**ios-unsigned-ipa** after the checks pass. You can also run the **ios** workflow
+manually and choose a version. Update the branch build version in the workflow when
+the port is updated. The workflow uses `macos-15-intel`, Xcode 26.3, and Apple's
+Metal compiler. See the [iOS port's README](src/citra_ios/README.md) for signing details.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Pretendo online multiplayer
 
@@ -156,8 +163,20 @@ In Neroli, open **Settings › System › Online Play Guide** for the iOS setup.
 your own 3DS system files, Nimbus configured for Pretendo, and a
 [Pretendo-supported game](https://pretendo.network/progress). If the game needs
 a Pretendo Network ID, use **Open 3DS System Settings** in the guide. Launch the game
-and use its in-game online multiplayer menu. Neroli's **Multiplayer** menu is for
-emulated local wireless rooms.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ce24a4fb1c85c00b5cefdbbbdfaadcf10ade0f0a7d0fd85cf269cb8c229ef50e -->
+
+and use its in-game online multiplayer menu.
+
+For local wireless games over the internet, open the game's **Multiplayer** menu. Use
+**Browse** with a Citra-compatible HTTPS room directory, or use **Join** with the
+host's address and UDP port. A host using **Host** must forward that UDP port to its
+device and share its public IPv4 address; some networks cannot accept inbound
+connections. Rooms hosted from Neroli are private and are not published to the directory.
+Room protocol versions must match.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 [Pretendo's Azahar guide](https://pretendo.network/docs/install/azahar) covers official
 Azahar builds; Neroli is a separate app. To verify on an iPhone or iPad, install your

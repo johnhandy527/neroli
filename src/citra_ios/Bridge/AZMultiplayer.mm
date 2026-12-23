@@ -43,8 +43,8 @@ NSString* ErrorText(Network::RoomMember::Error error) {
     case Error::WrongPassword:
         return @"The password is wrong.";
     case Error::CouldNotConnect:
-        return @"The room did not answer. Check the address and port, that both devices are on "
-               @"the same network, and that this app may use the local network (iOS Settings).";
+        return @"The room did not answer. Check the address and UDP port, the host's firewall "
+               @"and port forwarding, and local network access in iOS Settings.";
     case Error::RoomIsFull:
         return @"The room is full.";
     case Error::HostBanned:
@@ -79,9 +79,15 @@ constexpr NSUInteger kMaxMessages = 200;
 
 } // namespace
 
+@interface AZMultiplayer ()
+- (BOOL)ensureInitialized;
+- (void)leaveLocked;
+@end
+
 @implementation AZMultiplayer {
     std::mutex _mutex;
     BOOL _initialized;
+    BOOL _gameActive;
     BOOL _isHosting;
     NSString* _roomName;
     NSMutableArray<NSString*>* _messages;
@@ -126,6 +132,16 @@ constexpr NSUInteger kMaxMessages = 200;
     return [regex numberOfMatchesInString:nickname
                                   options:0
                                     range:NSMakeRange(0, nickname.length)] == 1;
+}
+
++ (NSUInteger)networkVersion {
+    return Network::network_version;
+}
+
+- (BOOL)prepare {
+    std::scoped_lock lock{_mutex};
+    _gameActive = [self ensureInitialized];
+    return _gameActive;
 }
 
 // MARK: State
@@ -278,8 +294,8 @@ constexpr NSUInteger kMaxMessages = 200;
     if (!system.IsPoweredOn()) {
         return @"Start a game first. Rooms work while a game runs.";
     }
-    if (![self ensureInitialized]) {
-        return @"The network could not be started.";
+    if (!_initialized) {
+        return @"The network could not be started. Restart the game and try again.";
     }
     if (self.state != AZMultiplayerStateDisconnected) {
         return @"You are already in a room.";
@@ -342,11 +358,17 @@ constexpr NSUInteger kMaxMessages = 200;
     NSString* name = [nickname copy];
     NSString* secret = [password copy];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      std::scoped_lock lock{self->_mutex};
       auto& system = Core::System::GetInstance();
-      if (auto member = Network::GetRoomMember().lock(); member && system.IsPoweredOn()) {
-          member->Join(name.UTF8String, Service::CFG::GetConsoleIdHash(system), host.UTF8String,
-                       static_cast<u16>(port), 0, Network::NoPreferredMac, secret.UTF8String);
+      auto member = Network::GetRoomMember().lock();
+      if (!self->_gameActive || !member || !system.IsPoweredOn()) {
+          dispatch_async(dispatch_get_main_queue(), ^{
+            completion(@"The game has stopped.");
+          });
+          return;
       }
+      member->Join(name.UTF8String, Service::CFG::GetConsoleIdHash(system), host.UTF8String,
+                   static_cast<u16>(port), 0, Network::NoPreferredMac, secret.UTF8String);
       NSString* error = [self waitForJoin];
       dispatch_async(dispatch_get_main_queue(), ^{
         completion(error);
@@ -384,10 +406,11 @@ constexpr NSUInteger kMaxMessages = 200;
     NSString* secret = [password copy];
     const NSInteger slots = MIN(MAX(maxMembers, 2), 16);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      std::scoped_lock lock{self->_mutex};
       auto& system = Core::System::GetInstance();
       auto room = Network::GetRoom().lock();
       auto member = Network::GetRoomMember().lock();
-      if (!room || !member || !system.IsPoweredOn()) {
+      if (!self->_gameActive || !room || !member || !system.IsPoweredOn()) {
           dispatch_async(dispatch_get_main_queue(), ^{
             completion(@"The network is not available.");
           });
@@ -431,6 +454,17 @@ constexpr NSUInteger kMaxMessages = 200;
 }
 
 - (void)leave {
+    std::scoped_lock lock{_mutex};
+    [self leaveLocked];
+}
+
+- (void)endGame {
+    std::scoped_lock lock{_mutex};
+    _gameActive = NO;
+    [self leaveLocked];
+}
+
+- (void)leaveLocked {
     if (!_initialized) {
         return;
     }

@@ -23,7 +23,7 @@ on:
 
 # macOS runners are scarce, only build the latest push of each branch.
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -109,6 +109,9 @@ jobs:
     env:
       BUILD_DIR: build/ios
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      # Branch pushes build the current 1.2.1 port. Tags and manually dispatched builds retain
+      # their existing version rules. Update this version when the port is updated.
+      IOS_VERSION: ${{ inputs.ios_version || (github.event_name == 'push' && github.ref_type == 'branch' && '1.2.1') || '' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -121,16 +124,12 @@ jobs:
       - name: Build the idevice library (JIT helper)
         run: ./.ci/build-idevice.sh build/idevice-out || echo "::warning::idevice library not built, the JIT helper will not work"
       - name: Configure
-        env:
-          IOS_VERSION: ${{ inputs.ios_version }}
         run: ./.ci/ios.sh configure "-DAZAHAR_IOS_VERSION=$IOS_VERSION"
       - name: Build
         run: ./.ci/ios.sh build
       - name: Package
         run: ./.ci/ios.sh package
       - name: Verify the arm64 iOS IPA
-        env:
-          IOS_VERSION: ${{ inputs.ios_version }}
         run: ./.ci/ios.sh verify-ipa "$IOS_VERSION"
       - name: Upload
         uses: actions/upload-artifact@v7

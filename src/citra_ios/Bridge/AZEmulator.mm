@@ -1148,6 +1148,12 @@ const char* ThermalStateName() {
         return NO;
     }
 
+    // NWM::UDS binds its packet callback while the game starts. Initialize the room member
+    // before the emulation thread loads the game, even if the player joins a room later.
+    if (![[AZMultiplayer shared] prepare]) {
+        LOG_ERROR(Frontend, "Could not initialize multiplayer networking");
+    }
+
     CAMetalLayer* layer;
     CGSize size;
     BOOL portrait;
@@ -1604,7 +1610,7 @@ const char* ThermalStateName() {
 - (void)finishWithError:(NSError*)error {
     Settings::ResetTemporaryFrameLimit();
     // A room needs the emulated console, leave it before that goes away.
-    [[AZMultiplayer shared] leave];
+    [[AZMultiplayer shared] endGame];
     // Saves a recording that is still going.
     Core::System::GetInstance().Movie().Shutdown();
     Core::System::GetInstance().Shutdown();
