@@ -5,6 +5,7 @@
 #pragma once
 
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 #include "common/common_types.h"
@@ -23,6 +24,9 @@ u64 GetHomeMenuTitleId(u32 region);
 
 /// Gets the home menu NCCH path for a specific region.
 std::string GetHomeMenuNcchPath(u32 region);
+
+/// Gets the System Settings NCCH path for a specific region.
+std::string GetSystemSettingsNcchPath(u32 region);
 
 /// Returns the region of a system title, if it can be determined.
 std::optional<u32> GetSystemTitleRegion(u64 title_id);

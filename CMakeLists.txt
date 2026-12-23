@@ -218,7 +218,8 @@ if (ENABLE_SDL2)
     add_definitions(-DENABLE_SDL2)
 endif()
 
-if(ENABLE_SSE42 AND (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64"))
+# The iOS device target is arm64 even when Xcode runs on an Intel Mac.
+if(ENABLE_SSE42 AND NOT IOS AND (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64"))
     message(STATUS "SSE4.2 enabled for x86_64")
     if(MSVC)
         SET(SSE42_COMPILE_OPTION /arch:SSE4.2)

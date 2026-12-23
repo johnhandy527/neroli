@@ -31,19 +31,22 @@ static constexpr SystemTitle home_menu_title = {
                       0x0000B102},
 };
 
+static constexpr u64 system_applications_title_id_high = 0x00040010;
+static constexpr SystemTitle system_settings_title = {
+    .name = "System Settings",
+    .title_id_lows = {0x00020000, 0x00021000, 0x00022000, 0x00022000, 0x00026000, 0x00027000,
+                      0x00028000},
+};
+
 static const std::array<SystemTitleCategory, NUM_SYSTEM_TITLE_CATEGORIES>
     system_titles =
         {
             {
                 {.name = "System Applications",
-                 .title_id_high = 0x00040010,
+                 .title_id_high = system_applications_title_id_high,
                  .titles =
                      {
-                         {
-                             .name = "System Settings",
-                             .title_id_lows = {0x00020000, 0x00021000, 0x00022000, 0x00022000,
-                                               0x00026000, 0x00027000, 0x00028000},
-                         },
+                         system_settings_title,
                          {
                              .name = "Download Play",
                              .title_id_lows = {0x00020100, 0x00021100, 0x00022100, 0x00022100,
@@ -1185,6 +1188,15 @@ u64 GetHomeMenuTitleId(u32 region) {
 std::string GetHomeMenuNcchPath(u32 region) {
     return Service::AM::GetTitleContentPath(Service::FS::MediaType::NAND,
                                             GetHomeMenuTitleId(region));
+}
+
+std::string GetSystemSettingsNcchPath(u32 region) {
+    if (region >= NUM_SYSTEM_TITLE_REGIONS) {
+        return {};
+    }
+    const u64 title_id =
+        (system_applications_title_id_high << 32) | system_settings_title.title_id_lows[region];
+    return Service::AM::GetTitleContentPath(Service::FS::MediaType::NAND, title_id);
 }
 
 std::optional<u32> GetSystemTitleRegion(u64 title_id) {

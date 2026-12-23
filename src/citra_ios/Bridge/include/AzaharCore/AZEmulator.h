@@ -390,6 +390,9 @@ typedef NS_ENUM(NSInteger, AZCompressStatus) {
 /// Whether the system files of the Old 3DS / the New 3DS setup are installed.
 + (BOOL)areOld3DSSystemFilesInstalled;
 + (BOOL)areNew3DSSystemFilesInstalled;
+/// Path to the installed 3DS System Settings title for the given region, if present.
++ (nullable NSString*)systemSettingsPathForRegion:(NSUInteger)region
+    NS_SWIFT_NAME(systemSettingsPath(forRegion:));
 /// Removes the installed system files of one setup before it is done again.
 + (void)uninstallSystemFilesForOld3DS:(BOOL)old3DS;
 

@@ -1100,6 +1100,14 @@ static void (^g_movie_finished)(void) = nil;
     return Core::AreSystemTitlesInstalled().second;
 }
 
++ (NSString*)systemSettingsPathForRegion:(NSUInteger)region {
+    if (region >= Core::NUM_SYSTEM_TITLE_REGIONS) {
+        return nil;
+    }
+    const auto path = Core::GetSystemSettingsNcchPath(static_cast<u32>(region));
+    return !path.empty() && FileUtil::Exists(path) ? ToNSString(path) : nil;
+}
+
 + (void)uninstallSystemFilesForOld3DS:(BOOL)old3DS {
     Core::UninstallSystemFiles(old3DS ? Core::SystemTitleSet::Old3ds
                                       : Core::SystemTitleSet::New3ds);

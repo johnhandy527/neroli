@@ -20,33 +20,24 @@ SwiftUI app (App/)                 ──import AzaharCore──▶  Bridge/ (Ob
 
 ## Building
 
-You need macOS with Xcode 16 or later. The app targets iOS 16 or later on arm64.
+<!-- coderabbit-ai-generated:v1 -->
 
-```bash
-git submodule update --init --recursive
-```
+<!-- coderabbit-ai-generated-section:v1:150019b985c944f60d4a624a851ddcd6265576ffc3f361f9cb5a1278cb95190c -->
 
-```bash
-./.ci/ios.sh configure
-```
+For the Intel macOS 15 and Xcode 26.3 build, see the
+[build and IPA verification commands](../../README.md#building-neroli-121-on-an-intel-mac).
+The app targets iOS 16 or later on arm64.
 
-```bash
-./.ci/ios.sh build
-```
+The package is unsigned. A sideloading tool (SideStore, AltStore, Sideloadly, …) can sign it.
+To sign in Xcode, open `build/ios/citra.xcodeproj`, select the `azahar_ios` target,
+enable signing and select your team. If you use a free Apple developer account, configure with
+`-DAZAHAR_IOS_ENTITLEMENTS=OFF`; the increased memory limit entitlement requires a paid account.
 
-```bash
-./.ci/ios.sh package
-```
+GitHub Actions (`.github/workflows/ios.yml`) compiles the generated Metal shader corpus,
+builds the app and verifies the IPA. The SwiftUI app uses the existing online system modules
+for [Pretendo setup](../../README.md#pretendo-online-multiplayer).
 
-The last step writes `artifacts/Neroli-unsigned.ipa`. A sideloading tool (SideStore, AltStore,
-Sideloadly, …) can sign it, or you can open `build/ios/citra.xcodeproj`, select the `azahar_ios`
-target and sign it with your own team.
-
-If you sign with a free Apple developer account, configure with
-`-DAZAHAR_IOS_ENTITLEMENTS=OFF`. The increased memory limit entitlement requires a paid account.
-
-GitHub Actions (`.github/workflows/ios.yml`) builds an unsigned IPA on every push. Before that, it
-compiles every shader the Metal backend can generate with Apple's offline Metal compiler.
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Using the app
 

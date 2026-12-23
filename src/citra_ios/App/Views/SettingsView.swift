@@ -1500,30 +1500,71 @@ struct DiagnosticsView: View {
 
 /// What online play needs and how to set it up.
 struct OnlinePlayGuideView: View {
+    @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var session: EmulationSession
+    @State private var systemSettingsError: String?
+
     var body: some View {
         List {
-            Section("What you need") {
-                Text("1. The system files of your own 3DS, installed with the Artic Setup Tool "
-                     + "(Games › the antenna button › Setup Tool). They include the certificates "
-                     + "and the online system modules.")
-                Text("2. Nintendo's servers are gone. Games connect to a replacement, such as "
-                     + "Pretendo Network, which needs its own patch for the game and for the "
-                     + "console's account. Follow the instructions of the service you use.")
-                Text("3. Turn on Nintendo Network Support in Settings › System, and the plugin "
-                     + "loader if the service's patch is a 3GX plugin.")
+            Section("Pretendo Network") {
+                Text("1. Open Games › the antenna button › Set Up System Files. Complete Old 3DS "
+                     + "Setup, then New 3DS Setup, using your own console.")
+                Text("2. Turn on Nintendo Network Support and leave Virtual SD Card enabled in "
+                     + "Settings › System.")
+                Text("3. Follow the Pretendo guide to install Nimbus and select Pretendo. In Neroli, "
+                     + "use the + button in Games to install the Nimbus CIA.")
+                if let guideURL = URL(string: "https://pretendo.network/docs/install/azahar") {
+                    Link("Pretendo setup for Azahar", destination: guideURL)
+                }
+                Text("Pretendo's guide is for official Azahar builds. Neroli is a separate app "
+                     + "and compatibility can vary by game.")
+            }
+            .listRowBackground(LGRowBackground())
+            Section("Pretendo Network ID") {
+                Text("If your game requires a Pretendo Network ID, use Nintendo Network ID "
+                     + "Settings in the emulated 3DS System Settings after selecting Pretendo in Nimbus.")
+                Button("Open 3DS System Settings", action: openSystemSettings)
             }
             .listRowBackground(LGRowBackground())
             Section("Good to know") {
-                Text("This runs the real online modules, so it only works with a complete setup "
-                     + "from your console. It is slower to start a game, and it has not been "
-                     + "tested with every service.")
-                Text("Local wireless play with others on the same network is separate: use "
-                     + "Multiplayer in the game menu.")
+                Text("Use the online multiplayer option inside a Pretendo-supported game. "
+                     + "Neroli's Multiplayer menu is for emulated local wireless rooms.")
+                Text("Save states are unavailable while a title is using the console's online modules.")
             }
             .listRowBackground(LGRowBackground())
         }
         .navigationTitle("Online Play")
         .lgSettingsStyle()
+        .alert("3DS System Settings Unavailable", isPresented: Binding(
+            get: { systemSettingsError != nil },
+            set: { if !$0 { systemSettingsError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(systemSettingsError ?? "")
+        }
+    }
+
+    private func openSystemSettings() {
+        let regions = settings.region == .auto
+            ? ConsoleRegion.allCases.filter { $0 != .auto } : [settings.region]
+        let paths = Set(regions.compactMap {
+            AZEmulator.systemSettingsPath(forRegion: UInt($0.rawValue))
+        })
+        guard paths.count < 2 else {
+            systemSettingsError = "Choose your console's Region in Settings › System and try again."
+            return
+        }
+        guard let path = paths.first, let info = AZGameInfo(path: path) else {
+            systemSettingsError = "Complete Artic Setup for your console and check that its region "
+                + "matches Settings › System › Region."
+            return
+        }
+        let game = Game(url: URL(fileURLWithPath: path), title: "3DS System Settings",
+                        publisher: info.publisher, regions: info.regions, fileType: info.fileType,
+                        programID: info.programID, isEncrypted: info.isEncrypted, icon: nil,
+                        isInstalled: true)
+        session.launch(game, settings: settings)
     }
 }
 

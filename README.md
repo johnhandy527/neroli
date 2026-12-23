@@ -118,48 +118,53 @@ CPU recompiler (dynarmic) and the shader JIT. Choose one:
 
 Many options can be set per game: open a game's menu in the library and choose **Game Settings**.
 
-## Building
+<!-- coderabbit-ai-generated:v1 -->
 
-You need macOS with Xcode 16 or later.
+<!-- coderabbit-ai-generated-section:v1:d8ec75e9073407655e3cd2f2c6a26549706c439afcd875fe276b1ceb1e650781 -->
+
+## Building Neroli 1.2.1 on an Intel Mac
+
+Install CMake 3.25 or later and [Xcode 26.3](https://developer.apple.com/support/xcode/)
+on macOS Sequoia 15.6 or later in the 15.x series. If Xcode is installed as `Xcode.app`,
+adjust `DEVELOPER_DIR` to match.
 
 ```bash
+export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+export BUILD_DIR=build/ios
+./.ci/ios.sh verify-toolchain
 git submodule update --init --recursive
-```
 
-```bash
-./.ci/ios.sh configure
-```
-
-```bash
-./.ci/ios.sh build
-```
-
-```bash
-./.ci/ios.sh package
-```
-
-This writes `artifacts/Neroli-unsigned.ipa`. For the built-in JIT helper, first build the idevice
-library with `./.ci/build-idevice.sh build/idevice-out`, which needs Rust. The CircleCI pipeline
-in `.circleci/config.yml` runs all of these steps and validates every generated Metal shader with
-Apple's compiler.
-
-If configuration fails, retry with a fresh, unused build directory to avoid cached failed
-checks. Export `BUILD_DIR` once in the same shell so configuration, building and packaging
-all use that directory:
-
-```bash
-export BUILD_DIR=build/ios-clean
-./.ci/ios.sh configure
+./.ci/ios.sh configure -DAZAHAR_IOS_VERSION=1.2.1
 ./.ci/ios.sh build
 ./.ci/ios.sh package
+./.ci/ios.sh verify-ipa 1.2.1
 ```
 
-The default build directory is `build/ios`. If you receive an error that `citra.xcodeproj`
-is missing, make sure configuration completed successfully and that all three commands use
-the same `BUILD_DIR`.
+This writes `artifacts/Neroli-unsigned.ipa` for arm64 iPhones and iPads on iOS 16 or
+later. Sign it before installing. For the built-in JIT helper, run
+`./.ci/build-idevice.sh build/idevice-out` before configuration (requires Rust).
+If CMake has a cached failed configuration, use a fresh `BUILD_DIR` for all steps.
 
-For signing with a free Apple account, the Metal renderer's architecture and more, see the
-[iOS port's README](src/citra_ios/README.md).
+In GitHub Actions, run the **ios** workflow manually with app version `1.2.1` and
+download **ios-unsigned-ipa** after the checks pass. This workflow uses
+`macos-15-intel`, Xcode 26.3, and Apple's Metal compiler. See the
+[iOS port's README](src/citra_ios/README.md) for signing details.
+
+## Pretendo online multiplayer
+
+In Neroli, open **Settings › System › Online Play Guide** for the iOS setup. You need
+your own 3DS system files, Nimbus configured for Pretendo, and a
+[Pretendo-supported game](https://pretendo.network/progress). If the game needs
+a Pretendo Network ID, use **Open 3DS System Settings** in the guide. Launch the game
+and use its in-game online multiplayer menu. Neroli's **Multiplayer** menu is for
+emulated local wireless rooms.
+
+[Pretendo's Azahar guide](https://pretendo.network/docs/install/azahar) covers official
+Azahar builds; Neroli is a separate app. To verify on an iPhone or iPad, install your
+signed build, complete both Artic Setup passes, select Pretendo in Nimbus, and connect to
+a supported game's online mode. Confirm a second player can join and play a match.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Reporting problems
 
