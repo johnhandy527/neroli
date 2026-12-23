@@ -328,9 +328,12 @@ final class ControllerMappingStore: ObservableObject {
 
 /// Maps MFi / Xbox / PlayStation / Switch controllers to the 3DS controls, following the
 /// mapping the user set (see `ControllerMapping`).
+@MainActor
 final class GameControllerInput {
     private var observers: [NSObjectProtocol] = []
     private var hotkeyState: [Hotkey: Bool] = [:]
+    private var attached: [ObjectIdentifier: GCExtendedGamepad] = [:]
+    private var listening = false
 
     /// Called on the main thread with whether a physical controller is connected, when that
     /// changes and when the input starts.
@@ -344,7 +347,7 @@ final class GameControllerInput {
     private var tapHeld = false
 
     /// The stick that moves the touch cursor.
-    private static var touchSource: StickSource {
+    nonisolated private static var touchSource: StickSource {
         switch UserDefaults.standard.integer(forKey: "touchStick") {
         case 1: return .left
         case 2: return .right
@@ -371,7 +374,7 @@ final class GameControllerInput {
         guard Self.touchSource != .none else { return }
         touchPosition = CGPoint(x: 0.5, y: 0.5)
         let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
-            self?.moveTouchCursor()
+            Task { @MainActor in self?.moveTouchCursor() }
         }
         RunLoop.main.add(timer, forMode: .common)
         touchTimer = timer
@@ -409,25 +412,28 @@ final class GameControllerInput {
     var onHotkey: ((Hotkey, Bool) -> Void)?
 
     private func reportConnection() {
-        onConnectionChange?(GCController.controllers().contains { $0.extendedGamepad != nil })
+        onConnectionChange?(!attached.isEmpty)
     }
 
     func start() {
+        guard !listening else { return }
+        listening = true
         let center = NotificationCenter.default
         observers.append(center.addObserver(
             forName: .GCControllerDidDisconnect, object: nil, queue: .main
-        ) { [weak self] _ in
-            // The controller is still listed while the notification is delivered on some
-            // versions, so look again once it has been removed.
-            DispatchQueue.main.async { self?.reportConnection() }
+        ) { [weak self] note in
+            guard let controller = note.object as? GCController else { return }
+            Task { @MainActor in self?.detach(controller) }
         })
         observers.append(center.addObserver(
             forName: .GCControllerDidConnect, object: nil, queue: .main
         ) { [weak self] note in
-            if let controller = note.object as? GCController {
-                self?.attach(controller)
+            guard let controller = note.object as? GCController else { return }
+            Task { @MainActor in
+                guard let self, self.listening else { return }
+                self.attach(controller)
+                self.reportConnection()
             }
-            self?.reportConnection()
         })
         for controller in GCController.controllers() {
             attach(controller)
@@ -437,52 +443,115 @@ final class GameControllerInput {
     }
 
     func stop() {
+        listening = false
         for observer in observers {
             NotificationCenter.default.removeObserver(observer)
         }
         observers.removeAll()
-        for controller in GCController.controllers() {
-            controller.extendedGamepad?.valueChangedHandler = nil
+        for gamepad in attached.values {
+            gamepad.valueChangedHandler = nil
         }
+        attached.removeAll()
+        releaseHardwareInput()
         stopTouchCursor()
         onConnectionChange?(false)
     }
 
     private func attach(_ controller: GCController) {
         guard let gamepad = controller.extendedGamepad else { return }
+        let id = ObjectIdentifier(controller)
+        attached[id] = gamepad
         gamepad.valueChangedHandler = { [weak self] gamepad, _ in
-            let mapping = ControllerMapping.current
-            for button in ConsoleButton.remappable {
-                let pressed = mapping.input(for: button)?.isPressed(on: gamepad) ?? false
-                button.set(pressed)
+            // Capture each change before dispatching it so a quick press and release cannot
+            // collapse into two reads of the released state.
+            let snapshot = Self.snapshot(of: gamepad)
+            DispatchQueue.main.async {
+                guard let self, self.listening, self.attached[id] != nil else { return }
+                self.apply(snapshot)
             }
-            for (name, input) in mapping.hotkeys {
-                guard let hotkey = Hotkey(rawValue: name) else { continue }
-                let pressed = input.isPressed(on: gamepad)
-                if pressed != (self?.hotkeyState[hotkey] ?? false) {
-                    self?.onHotkey?(hotkey, pressed)
-                }
-                self?.hotkeyState[hotkey] = pressed
+        }
+        apply(Self.snapshot(of: gamepad))
+    }
+
+    private func detach(_ controller: GCController) {
+        guard listening, let gamepad = attached.removeValue(forKey: ObjectIdentifier(controller))
+        else { return }
+        gamepad.valueChangedHandler = nil
+        if let remaining = attached.values.first {
+            apply(Self.snapshot(of: remaining))
+        } else {
+            releaseHardwareInput()
+        }
+        reportConnection()
+    }
+
+    /// Release held hardware inputs while preserving any on-screen controls being touched.
+    private func releaseHardwareInput() {
+        for (hotkey, pressed) in hotkeyState where pressed {
+            onHotkey?(hotkey, false)
+        }
+        hotkeyState.removeAll()
+        touchStickValue = .zero
+        if tapHeld {
+            AZEmulator.shared.touchEnded()
+            tapHeld = false
+        }
+        ControllerTouchHandler.shared.restoreInputs()
+    }
+
+    private struct Snapshot {
+        let buttons: [(ConsoleButton, Bool)]
+        let hotkeys: [(Hotkey, Bool)]
+        let circle: (Float, Float)
+        let cStick: (Float, Float)
+        let touchStick: CGPoint?
+    }
+
+    nonisolated private static func snapshot(of gamepad: GCExtendedGamepad) -> Snapshot {
+        let mapping = ControllerMapping.current
+        let buttons = ConsoleButton.remappable.map {
+            ($0, mapping.input(for: $0)?.isPressed(on: gamepad) ?? false)
+        }
+        let hotkeys: [(Hotkey, Bool)] = mapping.hotkeys.compactMap { name, input in
+            guard let hotkey = Hotkey(rawValue: name) else { return nil }
+            return (hotkey, input.isPressed(on: gamepad))
+        }
+        let stick = { (source: StickSource) -> (Float, Float) in
+            switch source {
+            case .left: return (gamepad.leftThumbstick.xAxis.value,
+                                gamepad.leftThumbstick.yAxis.value)
+            case .right: return (gamepad.rightThumbstick.xAxis.value,
+                                 gamepad.rightThumbstick.yAxis.value)
+            case .none: return (0, 0)
             }
-            let stick = { (source: StickSource) -> (Float, Float) in
-                switch source {
-                case .left: return (gamepad.leftThumbstick.xAxis.value,
-                                    gamepad.leftThumbstick.yAxis.value)
-                case .right: return (gamepad.rightThumbstick.xAxis.value,
-                                     gamepad.rightThumbstick.yAxis.value)
-                case .none: return (0, 0)
-                }
+        }
+        // The stick of the touch cursor does not drive the 3DS sticks as well.
+        let touchSource = Self.touchSource
+        let circle = stick(mapping.circlePad == touchSource ? .none : mapping.circlePad)
+        let c = stick(mapping.cStick == touchSource ? .none : mapping.cStick)
+        var touchPosition: CGPoint?
+        if touchSource != .none {
+            let touch = stick(touchSource)
+            touchPosition = CGPoint(x: Double(touch.0), y: Double(touch.1))
+        }
+        return Snapshot(buttons: buttons, hotkeys: hotkeys, circle: circle, cStick: c,
+                        touchStick: touchPosition)
+    }
+
+    private func apply(_ snapshot: Snapshot) {
+        for (button, pressed) in snapshot.buttons {
+            button.set(pressed)
+        }
+        for (hotkey, pressed) in snapshot.hotkeys {
+            if pressed != (hotkeyState[hotkey] ?? false) {
+                onHotkey?(hotkey, pressed)
             }
-            // The stick of the touch cursor does not drive the 3DS sticks as well.
-            let touchSource = Self.touchSource
-            let circle = stick(mapping.circlePad == touchSource ? .none : mapping.circlePad)
-            ConsoleStick.circlePad.set(x: circle.0, y: circle.1)
-            let c = stick(mapping.cStick == touchSource ? .none : mapping.cStick)
-            ConsoleStick.cStick.set(x: c.0, y: c.1)
-            if touchSource != .none {
-                let touch = stick(touchSource)
-                self?.touchStickValue = CGPoint(x: Double(touch.0), y: Double(touch.1))
-            }
+            hotkeyState[hotkey] = pressed
+        }
+        ConsoleStick.circlePad.set(x: snapshot.circle.0, y: snapshot.circle.1)
+        ConsoleStick.cStick.set(x: snapshot.cStick.0, y: snapshot.cStick.1)
+        if let touch = snapshot.touchStick {
+            touchStickValue = touch
         }
     }
 }

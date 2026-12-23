@@ -23,6 +23,7 @@ private enum CaptureTarget: Equatable {
 private final class ButtonCapture: ObservableObject {
     @Published private(set) var target: CaptureTarget?
     private var onCapture: ((PhysicalInput) -> Void)?
+    private var replacedHandlers: [(GCExtendedGamepad, GCExtendedGamepadValueChangedHandler?)] = []
 
     var hasController: Bool {
         GCController.controllers().contains { $0.extendedGamepad != nil }
@@ -34,7 +35,9 @@ private final class ButtonCapture: ObservableObject {
         self.onCapture = onCapture
         NavigationSuspension.suspended = true
         for controller in GCController.controllers() {
-            controller.extendedGamepad?.valueChangedHandler = { [weak self] pad, _ in
+            guard let gamepad = controller.extendedGamepad else { continue }
+            replacedHandlers.append((gamepad, gamepad.valueChangedHandler))
+            gamepad.valueChangedHandler = { [weak self] pad, _ in
                 guard let input = PhysicalInput.allCases.first(where: { $0.isPressed(on: pad) })
                 else { return }
                 Task { @MainActor in self?.finish(input) }
@@ -43,9 +46,10 @@ private final class ButtonCapture: ObservableObject {
     }
 
     func cancel() {
-        for controller in GCController.controllers() {
-            controller.extendedGamepad?.valueChangedHandler = nil
+        for (gamepad, handler) in replacedHandlers {
+            gamepad.valueChangedHandler = handler
         }
+        replacedHandlers.removeAll()
         target = nil
         onCapture = nil
         NavigationSuspension.suspended = false

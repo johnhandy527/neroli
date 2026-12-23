@@ -3,6 +3,8 @@
 // Refer to the LICENSE.txt file included.
 
 import AzaharCore
+import Combine
+import GameController
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -1280,6 +1282,7 @@ struct ControlsSettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var layout: ControllerLayoutStore
     @State private var confirmingLayoutReset = false
+    @State private var connectedControllers: [GCController] = []
 
     var body: some View {
         Form {
@@ -1337,10 +1340,23 @@ struct ControlsSettingsView: View {
             }
             .listRowBackground(LGRowBackground())
             Section {
+                if connectedControllers.isEmpty {
+                    Text("No controller connected")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(Array(connectedControllers.enumerated()), id: \.offset) { _, controller in
+                    HStack {
+                        Text(controller.vendorName ?? "Game Controller")
+                        Spacer()
+                        Text(controller.extendedGamepad == nil ? "Unsupported" : "Connected")
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 NavigationLink("Controller Mapping") { ControllerMappingView() }
-                Text("MFi, Xbox, PlayStation and Switch controllers are detected automatically. "
-                     + "By default the face buttons are mapped by position like on a Nintendo "
-                     + "console. Controller Mapping changes that and adds shortcuts.")
+                Text("Pair a compatible Bluetooth controller in iOS Settings › Bluetooth, then "
+                     + "return to Neroli. MFi, Xbox, PlayStation and Switch controllers with an "
+                     + "extended gamepad profile are detected automatically. Controller Mapping "
+                     + "changes the buttons and adds shortcuts.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } header: {
@@ -1350,6 +1366,19 @@ struct ControlsSettingsView: View {
         }
         .navigationTitle("Controls")
         .lgSettingsStyle()
+        .onAppear { connectedControllers = GCController.controllers() }
+        .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidConnect)
+            .receive(on: DispatchQueue.main)) { note in
+            guard let controller = note.object as? GCController,
+                  !connectedControllers.contains(where: { $0 === controller })
+            else { return }
+            connectedControllers.append(controller)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidDisconnect)
+            .receive(on: DispatchQueue.main)) { note in
+            guard let controller = note.object as? GCController else { return }
+            connectedControllers.removeAll { $0 === controller }
+        }
         .confirmationDialog("Reset the controller layout?", isPresented: $confirmingLayoutReset,
                             titleVisibility: .visible) {
             Button("Reset", role: .destructive) { layout.resetEverything() }

@@ -461,6 +461,17 @@ final class ControllerTouchHandler {
         commit()
     }
 
+    /// Restore the touch controls after a physical controller is disconnected.
+    func restoreInputs() {
+        for button in ConsoleButton.remappable {
+            button.set(pressed.contains(button))
+        }
+        for stick in [ConsoleStick.circlePad, .cStick] {
+            let point = state?.sticks[stick] ?? .zero
+            stick.set(x: Float(point.x), y: Float(-point.y))
+        }
+    }
+
     /// Sends the buttons that changed to the emulator.
     private func commit() {
         let turbo = bindings.values.contains { if case .turbo = $0 { return true } else { return false } }

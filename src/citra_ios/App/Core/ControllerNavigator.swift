@@ -94,6 +94,15 @@ final class ControllerNavigator {
                 guard let controller = note.object as? GCController else { return }
                 Task { @MainActor in self?.attach(controller) }
             })
+        observers.append(NotificationCenter.default.addObserver(
+            forName: .GCControllerDidDisconnect, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    self?.stickDirection = nil
+                    self?.dpadDirection = nil
+                    self?.rightStickDirection = nil
+                    self?.stopRepeat()
+                }
+            })
     }
 
     // MARK: Controller input

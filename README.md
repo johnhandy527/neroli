@@ -56,7 +56,21 @@ blossom.
 
 - Game library with grid and list views, per-game settings and play statistics.
 - **On-screen controller** you can rearrange, resize and save as layouts.
-- **Game controllers** with button mapping and profiles, motion controls and haptics.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f466ebcea62e37f636e08dcb40c5435995cfff6caf02f9f7045b0e10ab16f168 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:882b4801d967fb1cba8646b869d5f23ccd09b500a3921e964410c7c5bb116b42 -->
+
+- **Bluetooth and wired game controllers** with button mapping and profiles. Pair a Bluetooth
+  controller in iOS Settings › Bluetooth, then check Settings › Controls in Neroli. The app also
+  supports motion controls and haptic feedback.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **Save states**, save data backup and restore, **cheats**, **amiibo**, movie recording.
 - **CIA installation** for games, updates and DLC, plus game compression.
 - **Online play** through Azahar's multiplayer rooms, and **Artic** streaming from a real 3DS.
