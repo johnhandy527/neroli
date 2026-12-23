@@ -2,7 +2,7 @@ name: ios
 
 on:
   push:
-    branches: [ "*" ]
+    branches: [ "**" ]
     tags: [ "*" ]
   pull_request:
     branches: [ master ]
