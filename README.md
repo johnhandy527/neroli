@@ -163,11 +163,30 @@ If CMake has a cached failed configuration, use a fresh `BUILD_DIR` for all step
 
 <!-- coderabbit-ai-generated-section:v1:bbfb4d8ebd101dbabd8a6d0fff4db8a488560f33668f0f84cbec5088d8958a4c -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:21cfdda825e875b3c9a51d59992cd161747fc4a680f9351a22d09403f1a48162 -->
+
 In GitHub Actions, a branch push builds version `1.2.1`. Download
 **ios-unsigned-ipa** after the checks pass. You can also run the **ios** workflow
 manually and choose a version. Update the branch build version in the workflow when
 the port is updated. The workflow uses `macos-15-intel`, Xcode 26.3, and Apple's
 Metal compiler. See the [iOS port's README](src/citra_ios/README.md) for signing details.
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:430fdf21008f9f37f5bd2393a7c9d6c6f96ca9507a18296a595a455c447398db -->
+
+For a quicker diagnostic, run `./.ci/ios-packaging-probe.sh` on the same Intel Mac
+with `DEVELOPER_DIR` set as above. The **iOS packaging probe** GitHub Actions workflow
+runs on changes to the probe or packaging script and can be run manually once the
+workflow is present on the default branch. It builds a small test app and uses the
+same IPA packaging and verification commands. Its temporary IPA is discarded; it does
+not build Neroli, validate Metal shaders, or test gameplay.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

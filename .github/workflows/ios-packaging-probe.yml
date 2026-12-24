@@ -1,0 +1,25 @@
+name: iOS packaging probe
+
+on:
+  push:
+    branches: [ "**" ]
+    paths:
+      - .ci/ios.sh
+      - .ci/ios-packaging-probe.sh
+      - .ci/ios-packaging-probe/**
+      - .github/workflows/ios-packaging-probe.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packaging-probe:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v6
+      - name: Probe Xcode and IPA packaging
+        run: ./.ci/ios-packaging-probe.sh
