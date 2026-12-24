@@ -57,16 +57,23 @@ jobs:
             echo "$offset -> $(atos -o "$BIN" -arch arm64 -l "$TEXT_VMADDR" "$address")"
           done
 
-  msl-validation:
-    # Compiles every Metal shader the renderer can generate with Apple's offline compiler.
+  ios:
+    # Validate shaders and build the IPA on the same Intel runner.
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.symbolicate_run_id == '' }}
     runs-on: macos-15-intel
+    permissions:
+      contents: write # to attach the IPA to the release of a tag
     env:
+      BUILD_DIR: build/ios
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      # Branch pushes build the current 1.2.1 port. Tags and manually dispatched builds retain
+      # their existing version rules. Update this version when the port is updated.
+      IOS_VERSION: ${{ inputs.ios_version || (github.event_name == 'push' && github.ref_type == 'branch' && '1.2.1') || '' }}
     steps:
       - uses: actions/checkout@v6
         with:
-          submodules: false
+          submodules: recursive
+          fetch-depth: 0
       - name: Verify Intel macOS and Xcode
         run: ./.ci/ios.sh verify-toolchain
       - name: Prepare the Metal compiler
@@ -81,8 +88,6 @@ jobs:
             xcodebuild -downloadComponent MetalToolchain
             metal_ok
           fi
-      - name: Fetch headers needed by the shader generator
-        run: git submodule update --init --depth 1 externals/fmt externals/boost externals/xxHash externals/nihstro
       - name: Build MSL corpus generator
         run: |
           clang++ -std=c++20 -O1 -Isrc -Iexternals/fmt/include -Iexternals/boost -Iexternals/xxHash -Iexternals/nihstro/include \
@@ -100,25 +105,6 @@ jobs:
         run: ./msl_corpus msl_out 512 2>/dev/null
       - name: Compile shaders (iOS, MSL 2.4)
         run: ./.ci/ios-validate-msl.sh msl_out
-
-  ios:
-    runs-on: macos-15-intel
-    needs: msl-validation
-    permissions:
-      contents: write # to attach the IPA to the release of a tag
-    env:
-      BUILD_DIR: build/ios
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-      # Branch pushes build the current 1.2.1 port. Tags and manually dispatched builds retain
-      # their existing version rules. Update this version when the port is updated.
-      IOS_VERSION: ${{ inputs.ios_version || (github.event_name == 'push' && github.ref_type == 'branch' && '1.2.1') || '' }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          submodules: recursive
-          fetch-depth: 0
-      - name: Verify Intel macOS and Xcode
-        run: ./.ci/ios.sh verify-toolchain
       # The library of the built-in JIT helper. A failure is reported but does not stop the build:
       # the app is then built with a helper that says the library is missing.
       - name: Build the idevice library (JIT helper)
